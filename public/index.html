@@ -341,21 +341,26 @@ async function refreshBoard(){
  }catch{if(version===boardRequest)boardStatus='Scores offline'}
 }
 function drawBoard(){
- ctx.save();ctx.textBaseline='alphabetic';
- const x=36,y=120;
- panel(x,y,346,450,'#081b24e8','#d2a465',14);
- label('HIGH SCORES',209,164,28,'#ffda85','center','Georgia');
- label('RANK',56,198,13,'#96cfcf','left');label('CAPTAIN',111,198,13,'#96cfcf','left');label('SCORE',360,198,13,'#96cfcf','right');
- for(let i=0;i<10;i++){
-  const r=rows[i],v=229+i*33,c=['#ffd076','#d8e4eb','#eaaa7d'][i]||'#fff2d8';
-  if(i%2===0)panel(48,v-22,322,31,'#b6eff40c',null,4);
-  label(String(i+1).padStart(2,'0'),74,v,17,c);
-  if(!r)continue;
-  ctx.font='bold 18px Arial';ctx.textAlign='left';ctx.fillStyle=c;ctx.fillText(r.name,111,v,150);
-  label(r.score.toLocaleString('en-US'),360,v,17,c,'right');
+ ctx.save();
+ ctx.translate(958,292);
+ ctx.textBaseline='middle';
+ panel(-190,0,380,rows.length?374:120,'#081b24ed','#d2a465',14);
+ label('HIGH SCORES',0,31,28,'#ffda85','center','Georgia');
+ if(!rows.length){
+  label(boardStatus,0,85,17,'#ffdfa1');
+ }else{
+  label('RANK',-169,67,13,'#96cfcf','left');
+  label('CAPTAIN',-110,67,13,'#96cfcf','left');
+  label('SCORE',168,67,13,'#96cfcf','right');
+  rows.slice(0,10).forEach((r,i)=>{
+   const v=96+i*28,c=['#ffd076','#d8e4eb','#eaaa7d'][i]||'#fff2d8';
+   if(i%2===0)panel(-178,v-13,356,26,'#b6eff40c',null,4);
+   label(String(i+1).padStart(2,'0'),-151,v,17,c);
+   ctx.font='bold 18px Arial';ctx.textAlign='left';ctx.fillStyle=c;ctx.fillText(r.name,-110,v,166);
+   label(r.score.toLocaleString('en-US'),168,v,17,c,'right');
+  });
  }
- if(boardStatus)label(boardStatus,209,371,17,'#ffdfa1');
- if(myRank)label('YOUR RANK   #'+myRank,209,594,17,'#ffdb88');
+ if(myRank)label('YOUR RANK   #'+myRank,0,395,17,'#ffdb88');
  ctx.restore();
 }
 function results(){
@@ -397,12 +402,13 @@ function showMainMenu(){refreshBoard();
   canSkip=false;
 }
 function hitMenuStart(x,y){
-  return x>W/2-170 && x<W/2+170 && y>468 && y<535;
+  return x>W/2-110 && x<W/2+110 && y>468 && y<535;
 }
 function drawMainMenu(){
   ctx.save();
   if(menuImage && menuImage.complete && menuImage.naturalWidth){
-    ctx.drawImage(menuImage,0,0,W,H);
+    // The title is part of the artwork. Keep its aspect ratio and anchor the top left.
+    ctx.drawImage(menuImage,0,0,W*1.055,H*1.055);
   }else{
     ctx.fillStyle='#171923';
     ctx.fillRect(0,0,W,H);
@@ -423,11 +429,7 @@ function drawMainMenu(){
   ctx.strokeText('START',W/2,500);
   ctx.fillText('START',W/2,500);
 
-  ctx.font='bold 30px Arial';
-  ctx.lineWidth=5;
-  ctx.fillStyle='white';
-  ctx.strokeText('BEST: '+best,W/2,560);
-  ctx.fillText('BEST: '+best,W/2,560);label('SEAS  V2',640,634,18,'#ffe0a6');drawBoard();
+  drawBoard();
   ctx.restore();
 }
 
