@@ -214,6 +214,7 @@ const SHIP_RENDER={
  boss:{size:312}
 };
 
+const VOLLEY_TIME=3.8;
 const TITANS={
  easy:{label:'SKIFF',shots:1,spd:30,r:72,dmg:12,exp:12,pts:12,col:'#b8d98f'},
  medium:{label:'BRIG',shots:3,spd:34,r:72,dmg:18,exp:18,pts:20,col:'#8FA7C2'},
@@ -227,17 +228,17 @@ const missions=[
  ['Incoming Fleet','ememeem'],
  ['Fast Raiders','emqqemqrq'],
  ['Heavy Assault','mtqermqtmeq'],
- ['The Flagship','mebqerqmtqe'],
- ['Counterattack','eerrrqmeerrrtq'],
- ['Ambush','qmrrrqtmrrreqmtrq'],
+ ['The Flagship','mebqerqmtqre'],
+ ['Counterattack','qerrrtmqerrrtqqm'],
+ ['Ambush','qmrrrqtmrrrttqmtrqrr'],
  ['Iron Fleet','tmtqrrrtqmttqrrrmqtq'],
  ['Final Siege','rrrqmtqrrrtqrrrqmtqrmttq'],
  ['The Armada','mtbqrrqtmmtrrrqmtqrrqtmqt']
 ];
 const kinds={e:'easy',m:'medium',q:'quick',r:'running',t:'tank',b:'boss'};
-const hpCurve=[0,1,1,1.45,1.9,2.55,3.25,5,7,9,11.5];
-function hpMult(w){return hpCurve[w]||11.5*Math.pow(1.105,w-10)}
-function dmgMult(w){return 1+.11*(w-1)}
+const hpCurve=[0,1,1,1.45,1.9,2.55,5.2,8,11,14,16];
+function hpMult(w){return hpCurve[w]||hpCurve[10]*Math.pow(1.16,w-10)}
+function dmgMult(w){return 1+.11*(w-1)+.09*Math.max(0,w-4)}
 function getWaveDef(w){
  if(w<=10)return missions[w-1];
  const n=Math.min(46,24+w-10);
@@ -528,6 +529,11 @@ function showUpgrades(){
  if(upgrades.length<3)upgrades.push(card('powder','Fine Powder','All shells deal 12% more damage.','GUNS',()=>cannon.atkMul*=1.12));
  if(upgrades.length<3)upgrades.push(card('bulk','Timber Reserve','Gain 80 wall HP and capacity.','WALL',()=>{base.max+=80;base.hp+=80}));
  if(upgrades.length<3)upgrades.push(card('drill','Gunnery Drill','Reload 8% faster.','GUNS',()=>cannon.rate*=.92));
+ // Keep a weapon option available without making slot one an automatic build.
+ for(let i=upgrades.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [upgrades[i],upgrades[j]]=[upgrades[j],upgrades[i]];
+ }
 }
 function choose(i){
  if(state!=='upgrade'||!upgrades[i]||locked>0)return;
@@ -551,7 +557,7 @@ function spawnEnemy(type){
   const t=TITANS[type],hm=hpMult(wave);
   let baseHp=Math.ceil(t.shots*BASE_DMG*hm);
   if(type==='easy')baseHp=BASE_DMG;
-  const finalHp=type==="boss"?Math.ceil(baseHp*(wave===5?1.35:2)):baseHp;
+  const finalHp=type==="boss"?Math.ceil(baseHp*(wave===5?2.1:1.45)):baseHp;
 
   const side=(spawnQueue.length%3===0)?.85:.2;
   let margin=t.r+8,x,y;
@@ -560,7 +566,7 @@ function spawnEnemy(type){
   let impactX=Math.max(WALL_X+55,Math.min(WALL_X+WALL_W-45,x+620+(Math.random()*140-70)));
   let impactY=wallSurfaceY(impactX)+14;
 
-  enemies.push({type,label:t.label,x,y,r:({easy:40,medium:55,running:69,quick:54,tank:71,boss:85})[type],hp:finalHp,max:finalHp,spd:t.spd*(type==="boss"?1:1+Math.min(.52,Math.max(0,wave-4)*.085)),dmg:t.dmg,exp:t.exp,pts:t.pts,col:t.col,slowT:0,slowMul:1,dead:false,atWall:false,atkTimer:72,animOffset:Math.random()*10,swimT:Math.random()*6,wakeTimer:72,wallX:0,wallY:0,impactX,impactY});
+  enemies.push({type,label:t.label,x,y,r:({easy:40,medium:55,running:69,quick:54,tank:71,boss:85})[type],hp:finalHp,max:finalHp,spd:t.spd*(type==="boss"?1.35:1+Math.min(.52,Math.max(0,wave-4)*.085)),dmg:t.dmg,exp:t.exp,pts:t.pts,col:t.col,slowT:0,slowMul:1,dead:false,atWall:false,atkTimer:72,animOffset:Math.random()*10,swimT:Math.random()*6,wakeTimer:72,wallX:0,wallY:0,impactX,impactY});
 }
 
 function addFloatText(txt,x,y,col='#7dff7d',size=20){
@@ -671,11 +677,15 @@ function drawBursts(){
 }
 function hurt(e,damage,type='normal'){
  if(e.dead)return;
+ if(owned.royal&&['boss','tank'].includes(e.type))damage*=1.65;
  if(e.charge>0&&!e.atWall){
-  e.guard-=damage;
-  if(e.guard<=0){e.charge=0;e.reload=7;addFloatText('INTERRUPTED',e.x,enemyHitY(e),'#ffe3a4');score+=35}
+  // Elemental pairs also break the flagship's charge.
+  const fire=owned.blazing&&owned.blast?owned.blast:0;
+  const ice=owned.shatter&&e.slowT>0?owned.shatter:0;
+  e.guard-=damage*(1+.18*Math.max(fire,ice));
+  if(e.guard<=0){e.charge=0;e.reload=4.5;e.misses=0;addFloatText('INTERRUPTED',e.x,enemyHitY(e),'#ffe3a4');score+=35}
  }
- e.hp-=damage*(owned.royal&&['boss','tank'].includes(e.type)?1.65:1);
+ e.hp-=damage;
  if(e.hp>0){e.flash=.085;return}
  e.dead=true;score+=e.pts;gainExp(e.exp);
  chain=chain.filter(t=>elapsed-t<=4);chain.push(elapsed);
@@ -705,6 +715,10 @@ function advanceShots(dt){
  }
  bullets=bullets.filter(b=>!b.dead&&(b.delay>0||(b.x>-100&&b.x<W+100&&b.y>-100&&b.y<H+100)));
 }
+function tryRescue(){
+ if(base.fortress&&base.hp<.35*base.max){base.fortress=false;base.hp+=base.max*.35}
+ else if(base.rescue&&base.hp<.3*base.max){base.rescue=false;base.hp+=base.max*.25}
+}
 function update(dt){
  if(paused)return;
  if(state==="play"||state==="upgrade")tickFx(dt);
@@ -723,7 +737,7 @@ function update(dt){
  base.hp=Math.min(base.max,base.hp+base.regen*dt);
  if(spawnQueue.length&&(spawnTimer-=dt)<=0&&enemies.length<20){
   const type=spawnQueue.shift();spawnEnemy(type);
-  spawnTimer=type==='running'&&spawnQueue[0]==='running'?.58:type==='boss'?2.2:wave<5?1.65:wave<7?1.35:spawnQueue.length%5===0?2.6:.86;
+  spawnTimer=type==='running'&&spawnQueue[0]==='running'?.58:type==='boss'?2.2:wave<3?1.5:wave<5?1.28:wave<7?1.08:spawnQueue.length%5===0?1.45:.75;
  }
  cannon.fire-=dt*(buff>0?1.5:1);
  if(enemies.length&&cannon.fire<=0){shoot();cannon.fire=cannon.rate}
@@ -734,14 +748,24 @@ function update(dt){
     e.auto=2.5;hurt(e,[0,32,65,105][owned.counter]);if(e.dead)continue;
    }
    if(e.type==='boss'&&!e.atWall){
-   e.reload=(e.reload??3)-dt;
+   e.reload=(e.reload??2.5)-dt;
    if(e.charge>0){
     e.charge-=dt;
     if(e.charge<=0){
-     const hit=Math.ceil((wave===5?48:86)*(1-base.reduction));
-     base.hp-=hit;perfect=false;shake=8;addFloatText('-'+hit,980,494,'#ff8568');e.reload=7;
+     // A successful interrupt resets the escalating volley damage.
+     e.misses=(e.misses||0)+1;
+     const hit=Math.ceil((155+12*(wave-5)+50*(e.misses-1))*(1-base.reduction));
+     base.hp-=hit;perfect=false;shake=8;addFloatText('-'+hit,980,494,'#ff8568');e.reload=2.5;
+     if(owned.counter)hurt(e,[0,55,130,220][owned.counter]);
+     tryRescue();
+     if(base.hp<=0)break;
+     if(e.dead)continue;
     }
-   }else if(e.reload<=0){e.charge=4.5;e.guard=e.max*.15;announce('HIT THE FLAGSHIP TO STOP ITS VOLLEY')}
+   }else if(e.reload<=0){
+    e.charge=VOLLEY_TIME;
+    e.guard=e.guardMax=Math.ceil(e.max*(wave===5 ? .16 : .095));
+    announce('HIT FLAGSHIP TO INTERRUPT');
+   }
   }
   if(e.atWall){
     if((e.atkTimer-=dt*factor)<=0){
@@ -749,8 +773,7 @@ function update(dt){
       perfect=false;base.hp-=damage;shake=5;e.atkTimer=Math.max(1.2,3.2-e.spd/45);
       addFloatText('-'+damage,e.x,enemyHitY(e),'#ff8670',22);
       if(owned.counter)hurt(e,[0,55,130,220][owned.counter]);
-      if(base.fortress&&base.hp<.35*base.max){base.fortress=false;base.hp+=base.max*.35}
-      else if(base.rescue&&base.hp<.3*base.max){base.rescue=false;base.hp+=base.max*.25}
+      tryRescue();
       if(base.hp<=0)break;
     }
   }else{
@@ -895,7 +918,19 @@ function drawEnemies(){
     ctx.fillStyle='white';
     ctx.textAlign='center';
     ctx.font='bold 11px Arial';
-    ctx.fillText(e.charge>0&&!e.atWall?'VOLLEY '+e.charge.toFixed(1)+'s':e.label,e.x,top-12);if(e.charge>0&&!e.atWall)meter(e.x-barW/2,top+6,barW,6,e.guard/(e.max*.15),'#ffbf52');
+    if(e.charge>0&&!e.atWall){
+      const urgent=e.charge<1.5;
+      ctx.save();
+      ctx.strokeStyle=urgent?'#ff6745':'#ffcf62';
+      ctx.lineWidth=5;
+      ctx.beginPath();
+      ctx.arc(e.x,enemyHitY(e),e.r+6,-Math.PI/2,Math.PI*(2*e.charge/VOLLEY_TIME-.5));
+      ctx.stroke();
+      ctx.restore();
+      ctx.font='bold 14px Arial';
+      ctx.fillText('VOLLEY '+e.charge.toFixed(1)+'s',e.x,top-12);
+      meter(e.x-barW/2,top+6,barW,7,e.guard/e.guardMax,'#ffbf52');
+    }else ctx.fillText(e.label,e.x,top-12);
     ctx.fillStyle='#111';
     ctx.fillRect(e.x-barW/2,top-4,barW,7);
     ctx.fillStyle=e.slowT>0?'#71edff':'#f44';
