@@ -167,7 +167,8 @@ function placeShell(b){
 canvas.addEventListener('click',e=>{
   const p=toGame(e.clientX,e.clientY);
   if(state==='menu'){
-    if(hitMenuStart(p.x,p.y)) reset();
+    if(hitBoardHeader(p.x,p.y))boardOpen=!boardOpen;
+    else if(hitMenuStart(p.x,p.y)) reset();
     return;
   }
   if(state==='gameover')return;
@@ -176,7 +177,8 @@ canvas.addEventListener('click',e=>{
 });
 addEventListener('keydown',e=>{
  if(e.repeat)return;
- if(state==='menu'&&e.key==='Enter')reset();
+ if(state==='menu'&&e.key==='Escape')boardOpen=false;
+ else if(state==='menu'&&e.key==='Enter')reset();
  else if(state==='upgrade'&&['1','2','3'].includes(e.key))choose(+e.key-1);
  else if(state==='play'&&(e.key==='Escape'||e.code==='Space')){paused=!paused;e.preventDefault()}
 });
@@ -351,27 +353,43 @@ async function refreshBoard(){
  }catch{if(version===boardRequest)boardStatus='Scores offline'}
 }
 const coverScale=1.055;
+const boardX=Math.round(908*coverScale),boardY=Math.round(277*coverScale);
+let boardOpen=false;
+function hitBoardHeader(x,y){
+ return Math.abs(x-boardX)<=190&&y>=boardY&&y<=boardY+60;
+}
 function drawBoard(){
  ctx.save();
- ctx.translate(Math.round(908*coverScale),Math.round(277*coverScale));
+ ctx.translate(boardX,boardY);
  ctx.textBaseline='middle';
- panel(-190,0,380,rows.length?374:120,'#081b24ed','#d2a465',14);
- label('HIGH SCORES',0,31,28,'#ffda85','center','Georgia');
- if(!rows.length){
-  label(boardStatus,0,85,17,'#ffdfa1');
- }else{
+ const height=boardOpen?374:110;
+ panel(-190,0,380,height,'#081b24ed','#d2a465',14);
+ label(boardOpen?'HIGH SCORES':'TOP SCORER',-169,31,24,'#ffda85','left','Georgia');
+ const hover=hitBoardHeader(aim.x,aim.y);
+ panel(60,12,112,38,hover?'#ffe0a0':'#ecc078',null,8);
+ label(boardOpen?'CLOSE':'TOP 10',105,32,16,'#10252d');
+ ctx.strokeStyle='#10252d';ctx.lineWidth=3;
+ const d=boardOpen?-1:1;
+ ctx.beginPath();ctx.moveTo(141,31-d*3);ctx.lineTo(148,31+d*4);ctx.lineTo(155,31-d*3);ctx.stroke();
+ if(boardOpen){
   label('RANK',-169,67,13,'#96cfcf','left');
   label('CAPTAIN',-110,67,13,'#96cfcf','left');
   label('SCORE',168,67,13,'#96cfcf','right');
-  rows.slice(0,10).forEach((r,i)=>{
-   const v=96+i*28,c=['#ffd076','#d8e4eb','#eaaa7d'][i]||'#fff2d8';
-   if(i%2===0)panel(-178,v-13,356,26,'#b6eff40c',null,4);
-   label(String(i+1).padStart(2,'0'),-151,v,17,c);
-   ctx.font='bold 18px Arial';ctx.textAlign='left';ctx.fillStyle=c;ctx.fillText(r.name,-110,v,166);
-   label(r.score.toLocaleString('en-US'),168,v,17,c,'right');
-  });
  }
- if(myRank)label('YOUR RANK   #'+myRank,0,395,17,'#ffdb88');
+ if(!boardOpen&&!rows.length)label(boardStatus,0,78,17,'#ffdfa1');
+ else for(let i=0;i<(boardOpen?10:1);i++){
+  const r=rows[i],v=boardOpen?96+i*28:78;
+  const c=r?(['#ffd076','#d8e4eb','#eaaa7d'][i]||'#fff2d8'):'#83a2a6';
+  if(i%2===0)panel(-178,v-13,356,26,'#b6eff40c',null,4);
+  label(boardOpen?String(i+1).padStart(2,'0'):'#1',-151,v,17,c);
+  if(!r){
+   label(i===0?boardStatus:'—',-110,v,15,c,'left');
+   continue;
+  }
+  ctx.font='bold 18px Arial';ctx.textAlign='left';ctx.fillStyle=c;ctx.fillText(r.name,-110,v,166);
+  label(r.score.toLocaleString('en-US'),168,v,17,c,'right');
+ }
+ if(myRank&&boardOpen)label('YOUR RANK   #'+myRank,0,height+21,17,'#ffdb88');
  ctx.restore();
 }
 // Detonate along the parapet from both ends, finishing at the gun.
@@ -453,7 +471,7 @@ el('entry').onsubmit=async e=>{
 };
 if(online)setInterval(()=>{if(state==='menu'&&!document.hidden)refreshBoard()},60000);
 
-function showMainMenu(){refreshBoard();
+function showMainMenu(){boardOpen=false;refreshBoard();
   state='menu';
   canSkip=false;
 }
