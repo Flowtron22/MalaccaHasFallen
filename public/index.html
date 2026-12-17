@@ -353,7 +353,8 @@ async function refreshBoard(){
  }catch{if(version===boardRequest)boardStatus='Scores offline'}
 }
 const coverScale=1.055;
-const boardX=Math.round(908*coverScale),boardY=Math.round(277*coverScale);
+const startY=600;
+const boardX=Math.round(874*coverScale),boardY=Math.round(277*coverScale);
 let boardOpen=false;
 function hitBoardHeader(x,y){
  return Math.abs(x-boardX)<=190&&y>=boardY&&y<=boardY+60;
@@ -476,7 +477,7 @@ function showMainMenu(){boardOpen=false;refreshBoard();
   canSkip=false;
 }
 function hitMenuStart(x,y){
-  return x>W/2-110 && x<W/2+110 && y>468 && y<535;
+  return Math.abs(x-W/2)<90 && Math.abs(y-startY)<35;
 }
 function drawMainMenu(){
   ctx.save();
@@ -500,8 +501,8 @@ function drawMainMenu(){
   ctx.lineWidth=7;
   ctx.strokeStyle='black';
   ctx.fillStyle='#fff3b0';
-  ctx.strokeText('START',W/2,500);
-  ctx.fillText('START',W/2,500);
+  ctx.strokeText('START',W/2,startY);
+  ctx.fillText('START',W/2,startY);
 
   drawBoard();
   ctx.restore();
