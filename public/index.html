@@ -340,9 +340,10 @@ async function refreshBoard(){
   rows=data.rows;boardStatus=rows.length?'':'Claim the first spot';
  }catch{if(version===boardRequest)boardStatus='Scores offline'}
 }
+const coverScale=1.055;
 function drawBoard(){
  ctx.save();
- ctx.translate(958,292);
+ ctx.translate(Math.round(908*coverScale),Math.round(277*coverScale));
  ctx.textBaseline='middle';
  panel(-190,0,380,rows.length?374:120,'#081b24ed','#d2a465',14);
  label('HIGH SCORES',0,31,28,'#ffda85','center','Georgia');
@@ -408,7 +409,7 @@ function drawMainMenu(){
   ctx.save();
   if(menuImage && menuImage.complete && menuImage.naturalWidth){
     // The title is part of the artwork. Keep its aspect ratio and anchor the top left.
-    ctx.drawImage(menuImage,0,0,W*1.055,H*1.055);
+    ctx.drawImage(menuImage,0,0,W*coverScale,H*coverScale);
   }else{
     ctx.fillStyle='#171923';
     ctx.fillRect(0,0,W,H);
