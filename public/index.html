@@ -245,7 +245,12 @@ function dmgMult(w){return 1+.11*(w-1)+.09*Math.max(0,w-4)}
 function getWaveDef(w){
  if(w<=10)return missions[w-1];
  const n=Math.min(46,24+w-10);
- return ['Endless  '+(w-10),Array.from({length:n},(_,i)=>i===3&&w%5===0?'b':i%8===5?'d':'qmrttqr'[(w+i)%7]).join('')];
+ const fleetOrder=Array.from({length:n},(_,i)=>{
+  if(i===3&&w%5===0)return 'b';
+  if(i===7||i===n-5||(w>=18&&i===Math.floor(n/2)))return 'd';
+  return 'qmrttqr'[(w+i)%7];
+ });
+ return ['Endless  '+(w-10),fleetOrder.join('')];
 }
 let elapsed,perfect,chain,buff,volley,perfectCount,bonus,cleared,paused,pending,rare,notice,noticeTime,stage,title,locked;
 function announce(t){notice=t;noticeTime=2}
@@ -491,7 +496,7 @@ function beginCountdown(){state='countdown';canSkip=false;countdownTimer=2;}
 function startWave(){
  state='play';perfect=true;cleared=false;chain=[];stage=score;
  const [name,order]=getWaveDef(wave);title=name;
- spawnQueue=[...order].map(k=>kinds[k]);spawnTimer=.32;
+ spawnQueue=planFleet(order);spawnTimer=.32;
  cannon.fire=0;announce(wave===11?'HARBOUR SECURED   /   ENDLESS MODE':name.toUpperCase());
 }
 function nextWave(){wave++;startWave()}
@@ -503,7 +508,7 @@ function finishWave(){
  const extra=perfect?Math.ceil((score-stage)*.2):0;
  score+=extra;
  if(perfect)perfectCount++;
- base.hp=Math.min(base.max,base.hp+15);
+ if(wave<=5||perfect)base.hp=Math.min(base.max,base.hp+15);
  if(wave%5===0||perfectCount===5&&perfect)bonus=true;
  if(perfectCount===5&&perfect){score+=250;addFloatText('5 PERFECT   +250',640,190,'#ffdf8e',24)}
  announce((perfect?'PERFECT   +'+extra:'WAVE CLEAR')+'    /    '+(wave===10?'ENDLESS NEXT':'WAVE '+(wave+1)+' NEXT'));
@@ -598,7 +603,36 @@ function gainExp(v){
  if(cannon.level+pending>=cannon.maxLevel){score+=cannon.exp;cannon.exp=0}
 }
 
-function spawnEnemy(type){
+// Keep the first boss intact. Later Darts arrive as a coordinated attack.
+function planFleet(order){
+ if(wave<=5)return [...order].map(k=>kinds[k]);
+ let flank=wave===6?false:wave===7?true:Math.random()<.5;
+ const first=order.indexOf('d'),last=order.lastIndexOf('d');
+ const rally=wave===10?last:wave<=10?first:-1;
+ return [...order].map((k,i)=>{
+  if(k!=='d')return kinds[k];
+  if(rally>=0&&i!==rally)return 'running';
+  const count=wave===6?5:5+Math.floor(Math.random()*3);
+  const attack={count,flank};
+  flank=!flank;
+  return attack;
+ });
+}
+function launchDarts({count,flank}){
+ const high=Math.random()<.5;
+ for(let i=0;i<count;i++){
+  // Two attack lanes leave the area directly beneath the muzzle clear.
+  const right=flank?((i%2===0)===high):high;
+  const slot=flank?Math.floor(i/2):i;
+  const column=slot%3,row=Math.floor(slot/3);
+  const lane=flank?slot/3:([0,3,6,1,4,5,2][slot]/6);
+  const x=right?370+column*96+row*43:60+row*87;
+  const y=right?112+row*86:258+column*92+row*28;
+  const impactX=(right?1080:735)+lane*148;
+  spawnEnemy('dart',{x,y,impactX});
+ }
+}
+function spawnEnemy(type,formation){
   if(!TITANS[type]){
     console.warn('Skipped invalid ship type:', type);
     return;
@@ -606,7 +640,7 @@ function spawnEnemy(type){
   const t=TITANS[type],hm=hpMult(wave);
   let baseHp=Math.ceil(t.shots*BASE_DMG*hm);
   if(type==='easy')baseHp=BASE_DMG;
-  if(type==='dart')baseHp=Math.max(BASE_DMG,Math.min(96,baseHp));
+  if(type==='dart')baseHp=Math.max(BASE_DMG,Math.min(formation?128:96,baseHp));
   const finalHp=type==="boss"?Math.ceil(baseHp*(wave===5?2.1:1.45)):baseHp;
 
   const side=(spawnQueue.length%3===0)?.85:.2;
@@ -614,9 +648,10 @@ function spawnEnemy(type){
   if(side<.7){x=margin;y=(spawnQueue.length%3===1?170:330)+Math.random()*95}else{x=margin+Math.random()*W*.45;y=Math.max(margin,shipCfg({type}).size*.65)}
 
   let impactX=Math.max(WALL_X+55,Math.min(WALL_X+WALL_W-45,x+620+(Math.random()*140-70)));
+  if(formation)({x,y,impactX}=formation);
   let impactY=wallSurfaceY(impactX)+14;
 
-  enemies.push({type,label:t.label,x,y,r:({dart:43,easy:40,medium:55,running:69,quick:54,tank:71,boss:85})[type],hp:finalHp,max:finalHp,spd:t.spd*(type==="boss"?1.35:1+Math.min(type==="dart" ? .27 : .52,Math.max(0,wave-4)*.085)),dmg:t.dmg,exp:t.exp,pts:t.pts,col:t.col,slowT:0,slowMul:1,dead:false,atWall:false,atkTimer:72,animOffset:Math.random()*10,swimT:Math.random()*6,wakeTimer:72,wallX:0,wallY:0,impactX,impactY});
+  enemies.push({type,label:t.label,x,y,r:({dart:43,easy:40,medium:55,running:69,quick:54,tank:71,boss:85})[type],hp:finalHp,max:finalHp,spd:t.spd*(type==="boss"?1.35:1+Math.min(type==="dart" ? .27 : .52,Math.max(0,wave-4)*.085)),pack:!!formation,dmg:t.dmg,exp:formation?5:t.exp,pts:formation?16:t.pts,col:t.col,slowT:0,slowMul:1,dead:false,atWall:false,atkTimer:72,animOffset:Math.random()*10,swimT:Math.random()*6,wakeTimer:72,wallX:0,wallY:0,impactX,impactY});
 }
 
 function addFloatText(txt,x,y,col='#7dff7d',size=20){
@@ -788,8 +823,16 @@ function update(dt){
  }
  base.hp=Math.min(base.max,base.hp+base.regen*dt);
  if(spawnQueue.length&&(spawnTimer-=dt)<=0&&enemies.length<20){
-  const type=spawnQueue.shift();spawnEnemy(type);
-  spawnTimer=type==='running'&&spawnQueue[0]==='running'?.58:type==='boss'?2.2:wave<3?1.5:wave<5?1.28:wave<7?1.08:spawnQueue.length%5===0?1.45:.75;
+  const next=spawnQueue[0];
+  if(next.count){
+   if(enemies.length+next.count<=20){
+    launchDarts(spawnQueue.shift());
+    spawnTimer=2.3;
+   }
+  }else{
+   const type=spawnQueue.shift();spawnEnemy(type);
+   spawnTimer=type==='running'&&spawnQueue[0]==='running'?.58:type==='boss'?2.2:wave<3?1.5:wave<5?1.28:wave<7?1.08:spawnQueue.length%5===0?1.45:.75;
+  }
  }
  cannon.fire-=dt*(buff>0?1.5:1);
  if(enemies.length&&cannon.fire<=0){shoot();cannon.fire=cannon.rate}
@@ -821,8 +864,10 @@ function update(dt){
   }
   if(e.atWall){
     if((e.atkTimer-=dt*factor)<=0){
-      const damage=Math.ceil(e.dmg*dmgMult(wave)*(1-base.reduction));
-      perfect=false;base.hp-=damage;shake=5;e.atkTimer=Math.max(1.2,3.2-e.spd/45);
+      // Swarms punish leaks without multiplying full late-wave damage by seven.
+      const raw=e.pack?Math.min(34,15+wave):e.dmg*dmgMult(wave);
+      const damage=Math.ceil(raw*(1-base.reduction));
+      perfect=false;base.hp-=damage;shake=5;e.atkTimer=e.pack?2.4:Math.max(1.2,3.2-e.spd/45);
       addFloatText('-'+damage,e.x,enemyHitY(e),'#ff8670',22);
       if(owned.counter)hurt(e,[0,55,130,220][owned.counter]);
       tryRescue();
@@ -832,7 +877,7 @@ function update(dt){
     const dx=e.impactX-e.x,dy=e.impactY-e.y,d=Math.hypot(dx,dy)||1;
     e.vx=dx/d*e.spd*factor;e.vy=dy/d*e.spd*factor;
     e.x+=e.vx*dt;e.y+=e.vy*dt;
-    if(wallHurtboxHit(e)){e.charge=0;e.atWall=true;e.atkTimer=.4;e.y=wallSurfaceY(e.x)+10}
+    if(wallHurtboxHit(e)){e.charge=0;e.atWall=true;e.atkTimer=e.pack ? .16 : .4;e.y=wallSurfaceY(e.x)+10}
   }
  }
  if(base.hp<=0){startCollapse();return}
@@ -1135,7 +1180,7 @@ function ui(){
  label('BEST   '+Math.max(score,best),33,61,14,'#b3d7d5','left');
  panel(451,12,378,64);
  label('WAVE '+wave+'    /    '+title.toUpperCase(),640,39,18);
- label(cleared?'NEXT WAVE IN '+Math.ceil(waveTimer):'SHIPS LEFT   '+(spawnQueue.length+enemies.length),640,62,15,'#94d8da');
+ label(cleared?'NEXT WAVE IN '+Math.ceil(waveTimer):'SHIPS LEFT   '+(spawnQueue.reduce((sum,item)=>sum+(item.count||1),enemies.length)),640,62,15,'#94d8da');
  if(base.hp>0){
  panel(1197,16,62,46);
  label(paused?'▶':'Ⅱ',1228,47,24);
