@@ -18,15 +18,11 @@ canvas{width:100%;height:100%}
 #controls svg{display:block;width:100%;height:100%;pointer-events:none}
 #start{left:39.375%;top:75%;width:21.25%;height:16.6667%}
 #controls.expanded #start{left:34%}
-#bookmark{left:1.1%;top:2%;width:6.25%;aspect-ratio:1;min-width:42px}
 #controls button:focus-visible{outline:3px solid #fff4af;outline-offset:2px}
 @media(hover:hover){#controls button:hover{filter:brightness(1.16);transform:translateY(-2px)}}
 #controls button:active{transform:translateY(3px);filter:brightness(.88)}
 dialog{box-sizing:border-box;max-height:90vh;max-height:90dvh;overflow:auto}
-#save p{font-size:16px;line-height:1.45}
-#url{max-width:100%;width:100%;font-weight:normal}
-#save div{margin-top:14px}
-@media(max-height:430px){dialog{padding:12px 18px}dialog p,#save p{margin:8px 0}h1{font-size:22px}}
+@media(max-height:430px){dialog{padding:12px 18px}dialog p{margin:8px 0}h1{font-size:22px}}
 </style></head><body>
 <div id="safe"><div id="stage">
 <canvas id="game" width="1280" height="720"></canvas>
@@ -51,16 +47,7 @@ dialog{box-sizing:border-box;max-height:90vh;max-height:90dvh;overflow:auto}
   <use href="#letters" fill="#fff2b5"/>
  </g>
 </svg></button>
-<button id="bookmark" aria-label="Save game link" title="Save game link">
- <svg viewBox="0 0 80 80" aria-hidden="true"><rect x="7" y="7" width="66" height="66" rx="12" fill="#081b24ed" stroke="#d2a465" stroke-width="3"/><path d="M27 23H53V58L40 49L27 58Z" fill="#ffda85"/></svg>
-</button>
 </div></div></div>
-<dialog id="save" aria-label="Save game link">
- <h1>Save game link</h1>
- <p id="saveHint"></p>
- <input id="url" readonly aria-label="Game URL">
- <div><button id="copy">Copy link</button> <button id="closeSave">Close</button></div>
-</dialog>
 <dialog id="finish" aria-label="Run results">
  <h1>GAME OVER</h1>
  <p id="result"></p>
@@ -558,17 +545,6 @@ function showMainMenu(){controls.hidden=false;setBoard(false);refreshBoard();
   canSkip=false;
 }
 el('start').onclick=()=>{if(state==='menu')reset()};
-el('bookmark').onclick=()=>{
- el('url').value=location.href.split('#')[0];
- el('copy').textContent='Copy link';
- el('saveHint').textContent=/Android/i.test(navigator.userAgent)?'Chrome ⋮ → Add to Home screen':/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1?'Safari → Share → Add to Home Screen':'Bookmark with Ctrl+D or ⌘D';
- el('save').showModal();
-};
-el('closeSave').onclick=()=>el('save').close();
-el('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText(el('url').value);el('copy').textContent='Copied'}
- catch{el('url').focus();el('url').select();el('copy').textContent='Select & copy'}
-};
 function drawMainMenu(){
   ctx.save();
   if(menuImage && menuImage.complete && menuImage.naturalWidth){
